@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from typing import Literal
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
 import psycopg
 
 from backend.database import get_connection
@@ -10,6 +11,18 @@ app = FastAPI(
     description="A PostgreSQL-backed event ticket marketplace.",
     version="1.0.0",
 )
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+
 
 class PurchaseRequest(BaseModel):
     listing_id: int

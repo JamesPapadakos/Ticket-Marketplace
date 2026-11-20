@@ -1,0 +1,25 @@
+:root {
+  font-family: Inter, system-ui, Arial, sans-serif;
+  color: #f1f5f9;
+  background: #0f172a;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
