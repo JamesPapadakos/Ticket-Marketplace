@@ -143,3 +143,57 @@
   font-size: 1.4rem;
   margin-top: 16px;
 }
+
+.ticket-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin: 24px 0;
+  padding: 20px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-width: 150px;
+}
+
+.filter-field label {
+  color: #cbd5e1;
+  font-size: 0.9rem;
+}
+
+.filter-field input,
+.filter-field select {
+  background: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  padding: 10px;
+  font: inherit;
+}
+
+.filter-field input:focus,
+.filter-field select:focus {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+
+.filter-button {
+  background: #0284c7;
+  color: white;
+  padding: 11px 20px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.filter-button:hover {
+  background: #0369a1;
+}

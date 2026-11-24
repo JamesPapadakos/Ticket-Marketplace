@@ -1,16 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import "../App.css";
-
-import {
-  getEvent,
-  getTickets,
-} from "../api/client";
-
+import { getEvent, getTickets } from "../api/client";
 import type {
   EventDetails as EventDetailsType,
   Ticket,
+  TicketFilters,
 } from "../api/client";
+import "../App.css";
 
 export default function EventDetails() {
   const { eventId } = useParams();
@@ -22,6 +18,16 @@ export default function EventDetails() {
 
   const [tickets, setTickets] =
     useState<Ticket[]>([]);
+
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+
+  const [sort, setSort] = useState<
+    "price_asc" | "price_desc"
+  >("price_asc");
+
+  const [appliedFilters, setAppliedFilters] =
+    useState<TicketFilters>({});
 
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -45,7 +51,7 @@ export default function EventDetails() {
         const [eventData, ticketData] =
           await Promise.all([
             getEvent(id),
-            getTickets(id, page),
+            getTickets(id, page, 20, appliedFilters),
           ]);
 
         if (!cancelled) {
@@ -69,7 +75,41 @@ export default function EventDetails() {
     return () => {
       cancelled = true;
     };
-  }, [id, page]);
+  }, [id, page, appliedFilters]);
+
+  function applyFilters() {
+    const min =
+      minPrice.trim() === "" ? undefined : Number(minPrice);
+
+    const max =
+      maxPrice.trim() === "" ? undefined : Number(maxPrice);
+
+    if (
+      (min !== undefined && (!Number.isFinite(min) || min < 0)) ||
+      (max !== undefined && (!Number.isFinite(max) || max < 0))
+    ) {
+      setError("Prices must be non-negative numbers.");
+      return;
+    }
+
+    if (
+      min !== undefined &&
+      max !== undefined &&
+      min > max
+    ) {
+      setError("Minimum price cannot exceed maximum price.");
+      return;
+    }
+
+    setError("");
+    setPage(1);
+
+    setAppliedFilters({
+      minPrice: min,
+      maxPrice: max,
+      sort,
+    });
+  }
 
   if (loading) {
     return <p className="container">Loading event...</p>;
@@ -105,7 +145,60 @@ export default function EventDetails() {
       </p>
 
       <h2>Available Tickets</h2>
+      <div className="ticket-filters">
+        <div className="filter-field">
+          <label htmlFor="min-price">Minimum Price ($)</label>
+          <input
+            id="min-price"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Min price"
+            value={minPrice}
+            onChange={(e) => setMinPrice(e.target.value)}
+          />
+        </div>
 
+        <div className="filter-field">
+          <label htmlFor="max-price">Maximum Price ($)</label>
+          <input
+            id="max-price"
+            type="number"
+            min="0"
+            step="0.01"
+            placeholder="Max price"
+            value={maxPrice}
+            onChange={(e) => setMaxPrice(e.target.value)}
+          />
+        </div>
+
+        <div className="filter-field">
+          <label htmlFor="sort">Sort By</label>
+          <select
+            id="sort"
+            value={sort}
+            onChange={(e) =>
+              setSort(
+                e.target.value as "price_asc" | "price_desc"
+              )
+            }
+          >
+            <option value="price_asc">
+              Price: Low to High
+            </option>
+            <option value="price_desc">
+              Price: High to Low
+            </option>
+          </select>
+        </div>
+
+        <button
+          className="filter-button"
+          onClick={applyFilters}
+        >
+          Apply Filters
+        </button>
+      </div>
       {tickets.length === 0 ? (
         <p>No tickets available.</p>
       ) : (

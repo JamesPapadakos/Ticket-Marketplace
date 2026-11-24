@@ -76,13 +76,34 @@ export async function getEvent(
   return response.json();
 }
 
+export interface TicketFilters {
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: "price_asc" | "price_desc";
+}
+
 export async function getTickets(
   eventId: number,
   page = 1,
-  pageSize = 20
+  pageSize = 20,
+  filters: TicketFilters = {}
 ): Promise<TicketsResponse> {
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+    sort: filters.sort ?? "price_asc",
+  });
+
+  if (filters.minPrice !== undefined) {
+    params.set("min_price", String(filters.minPrice));
+  }
+
+  if (filters.maxPrice !== undefined) {
+    params.set("max_price", String(filters.maxPrice));
+  }
+
   const response = await fetch(
-    `${API_URL}/events/${eventId}/tickets?page=${page}&page_size=${pageSize}`
+    `${API_URL}/events/${eventId}/tickets?${params}`
   );
 
   if (!response.ok) {
