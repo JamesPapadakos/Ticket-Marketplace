@@ -112,3 +112,41 @@ export async function getTickets(
 
   return response.json();
 }
+
+export interface PurchaseResponse {
+  message: string;
+  order_id: number;
+}
+
+export async function purchaseTicket(
+  listingId: number,
+  buyerId: number
+): Promise<PurchaseResponse> {
+  const response = await fetch(`${API_URL}/purchase`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      listing_id: listingId,
+      buyer_id: buyerId,
+    }),
+  });
+
+  if (!response.ok) {
+    let message = "Purchase failed. Please try again.";
+
+    try {
+      const data = await response.json();
+      if (typeof data.detail === "string") {
+        message = data.detail;
+      }
+    } catch {
+      //Keep default message if parsing fails.
+    }
+
+    throw new Error(message);
+  }
+
+  return response.json();
+}

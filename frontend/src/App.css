@@ -197,3 +197,78 @@
 .filter-button:hover {
   background: #0369a1;
 }
+
+.buy-button {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  padding: 12px;
+  background: #0284c7;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.buy-button:hover {
+  background: #0369a1;
+}
+
+.purchase-confirmation {
+  margin: 24px 0;
+  padding: 24px;
+  background: #1e293b;
+  border: 1px solid #38bdf8;
+  border-radius: 12px;
+}
+
+.purchase-confirmation h2 {
+  margin-top: 0;
+}
+
+.purchase-confirmation p {
+  color: #cbd5e1;
+}
+
+.purchase-confirmation h3 {
+  color: #38bdf8;
+}
+
+.purchase-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.confirm-button,
+.cancel-button {
+  padding: 12px 20px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+}
+
+.confirm-button {
+  background: #0284c7;
+  color: white;
+}
+
+.cancel-button {
+  background: #475569;
+  color: white;
+}
+
+.confirm-button:disabled,
+.cancel-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.purchase-success {
+  margin: 24px 0;
+  padding: 24px;
+  background: #064e3b;
+  border: 1px solid #10b981;
+  border-radius: 12px;
+  color: #d1fae5;
+}

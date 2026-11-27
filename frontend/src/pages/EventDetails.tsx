@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getEvent, getTickets } from "../api/client";
+import { getEvent, getTickets, purchaseTicket } from "../api/client";
 import type {
   EventDetails as EventDetailsType,
   Ticket,
   TicketFilters,
 } from "../api/client";
 import "../App.css";
+
+const DEMO_BUYER_ID = 1;
 
 export default function EventDetails() {
   const { eventId } = useParams();
@@ -34,6 +36,15 @@ export default function EventDetails() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [selectedTicket, setSelectedTicket] =
+    useState<Ticket | null>(null);
+
+  const [purchasing, setPurchasing] = useState(false);
+  const [purchaseError, setPurchaseError] = useState("");
+  const [purchaseSuccess, setPurchaseSuccess] = useState("");
+
+  const [refreshKey, setRefreshKey] = useState(0);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -56,8 +67,18 @@ export default function EventDetails() {
 
         if (!cancelled) {
           setEvent(eventData);
-          setTickets(ticketData.tickets);
-          setTotalPages(ticketData.total_pages);
+          const newTotalPages = Math.max(
+            1,
+            ticketData.total_pages
+          );
+
+          setTotalPages(newTotalPages);
+
+          if (page > newTotalPages) {
+            setPage(newTotalPages);
+          } else {
+            setTickets(ticketData.tickets);
+          }
         }
       } catch {
         if (!cancelled) {
@@ -75,7 +96,7 @@ export default function EventDetails() {
     return () => {
       cancelled = true;
     };
-  }, [id, page, appliedFilters]);
+  }, [id, page, appliedFilters, refreshKey]);
 
   function applyFilters() {
     const min =
@@ -111,6 +132,46 @@ export default function EventDetails() {
     });
   }
 
+  async function handlePurchase() {
+    if (!selectedTicket || purchasing) {
+      return;
+    }
+
+    setPurchasing(true);
+    setPurchaseError("");
+    setPurchaseSuccess("");
+
+    try {
+      const result = await purchaseTicket(
+        selectedTicket.listing_id,
+        DEMO_BUYER_ID
+      );
+
+      setPurchaseSuccess(
+        `Purchase successful! Order #${result.order_id}`
+      );
+
+      setSelectedTicket(null);
+
+      // Reload the available tickets.
+      setRefreshKey((current) => current + 1);
+    } catch (err) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : "An unexpected error occurred.";
+
+      setPurchaseError(message);
+
+      if (message === "Ticket is unavailable") {
+        // Refresh to remove listings that have been sold.
+        setRefreshKey((current) => current + 1);
+      }
+    } finally {
+      setPurchasing(false);
+    }
+  }
+
   if (loading) {
     return <p className="container">Loading event...</p>;
   }
@@ -143,7 +204,68 @@ export default function EventDetails() {
       <p>
         {event.venue.name}, {event.venue.city}
       </p>
+      {purchaseSuccess && (
+        <div className="purchase-success" role="status">
+          <h3>Purchase Confirmed!</h3>
+          <p>{purchaseSuccess}</p>
+          <p>Your ticket has been marked as sold.</p>
+        </div>
+      )}
 
+      {selectedTicket && (
+        <div className="purchase-confirmation">
+          <h2>Confirm Purchase</h2>
+
+          <p>
+            <strong>Event:</strong> {event.name}
+          </p>
+
+          <p>
+            <strong>Section:</strong> {selectedTicket.section}
+          </p>
+
+          <p>
+            <strong>Row:</strong> {selectedTicket.row}
+          </p>
+
+          <p>
+            <strong>Seat:</strong> {selectedTicket.seat}
+          </p>
+
+          <h3>
+            Total: ${selectedTicket.price.toFixed(2)}
+          </h3>
+
+          {purchaseError && (
+            <p className="error" role="alert">
+              {purchaseError}
+            </p>
+          )}
+
+          <div className="purchase-actions">
+            <button
+              className="confirm-button"
+              onClick={handlePurchase}
+              disabled={purchasing}
+            >
+              {purchasing
+                ? "Processing..."
+                : "Confirm Purchase"}
+            </button>
+
+            <button
+              className="cancel-button"
+              onClick={() => {
+                setSelectedTicket(null);
+                setPurchaseError("");
+              }}
+              disabled={purchasing}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
       <h2>Available Tickets</h2>
       <div className="ticket-filters">
         <div className="filter-field">
@@ -216,6 +338,16 @@ export default function EventDetails() {
               <strong>
                 ${ticket.price.toFixed(2)}
               </strong>
+              <button
+                className="buy-button"
+                onClick={() => {
+                  setSelectedTicket(ticket);
+                  setPurchaseError("");
+                  setPurchaseSuccess("");
+                }}
+              >
+                Buy Ticket
+              </button>
             </div>
           ))}
         </div>
