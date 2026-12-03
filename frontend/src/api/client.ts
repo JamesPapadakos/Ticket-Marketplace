@@ -150,3 +150,45 @@ export async function purchaseTicket(
 
   return response.json();
 }
+
+export interface DemoPurchaseResponse {
+  message: string;
+  demo: boolean;
+  ticket: {
+    listing_id: number;
+    event: string;
+    section: string;
+    row: number;
+    seat: number;
+    price: number;
+  };
+}
+
+export async function demoPurchase(
+  listingId: number
+): Promise<DemoPurchaseResponse> {
+  const response = await fetch(
+    `${API_URL}/demo/purchase`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        listing_id: listingId,
+      }),
+    }
+  );
+
+  if (!response.ok) {
+    const data = await response.json().catch(() => null);
+
+    throw new Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : "Demo purchase failed."
+    );
+  }
+
+  return response.json();
+}

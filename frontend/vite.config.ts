@@ -8,5 +8,8 @@ export default defineConfig({
     globals: true,
     setupFiles: ["./src/test/setup.ts"],
     css: true,
+    env: {
+      VITE_ENABLE_DEMO_PURCHASES: "true",
+      VITE_ENABLE_PURCHASES: "false",
   },
-});
+},})

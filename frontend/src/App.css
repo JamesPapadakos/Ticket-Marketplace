@@ -272,3 +272,13 @@
   border-radius: 12px;
   color: #d1fae5;
 }
+
+.demo-notice {
+  padding: 12px 16px;
+  margin: 16px 0;
+  background: #172554;
+  border: 1px solid #3b82f6;
+  border-radius: 8px;
+  color: #bfdbfe;
+  line-height: 1.5;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { getEvent, getTickets, purchaseTicket } from "../api/client";
+import { getEvent, getTickets, purchaseTicket, demoPurchase } from "../api/client";
 import type {
   EventDetails as EventDetailsType,
   Ticket,
@@ -10,7 +10,11 @@ import "../App.css";
 
 const DEMO_BUYER_ID = 1;
 
+const DEMO_MODE =
+  import.meta.env.VITE_ENABLE_DEMO_PURCHASES === "true";
+
 const PURCHASES_ENABLED =
+  DEMO_MODE ||
   import.meta.env.VITE_ENABLE_PURCHASES !== "false";
 
 export default function EventDetails() {
@@ -145,19 +149,35 @@ export default function EventDetails() {
     setPurchaseSuccess("");
 
     try {
-      const result = await purchaseTicket(
-        selectedTicket.listing_id,
-        DEMO_BUYER_ID
-      );
+      if (DEMO_MODE) {
+        const result = await demoPurchase(
+          selectedTicket.listing_id
+        );
 
-      setPurchaseSuccess(
-        `Purchase successful! Order #${result.order_id}`
-      );
+        setPurchaseSuccess(
+          `Demo purchase successful! ${result.ticket.section}, ` +
+          `Row ${result.ticket.row}, Seat ${result.ticket.seat}. ` +
+          `Total: $${result.ticket.price.toFixed(2)}. ` +
+          `No payment was made.`
+        );
+
+        // Don't refresh inventory: demo purchases roll back.
+      } else {
+        const result = await purchaseTicket(
+          selectedTicket.listing_id,
+          DEMO_BUYER_ID
+        );
+
+        setPurchaseSuccess(
+          `Purchase successful! Order #${result.order_id}`
+        );
+
+        // Real purchase: refresh ticket availability.
+        setRefreshKey((current) => current + 1);
+      }
 
       setSelectedTicket(null);
 
-      // Reload the available tickets.
-      setRefreshKey((current) => current + 1);
     } catch (err) {
       const message =
         err instanceof Error
@@ -167,7 +187,6 @@ export default function EventDetails() {
       setPurchaseError(message);
 
       if (message === "Ticket is unavailable") {
-        // Refresh to remove listings that have been sold.
         setRefreshKey((current) => current + 1);
       }
     } finally {
@@ -211,14 +230,25 @@ export default function EventDetails() {
         <div className="purchase-success" role="status">
           <h3>Purchase Confirmed!</h3>
           <p>{purchaseSuccess}</p>
-          <p>Your ticket has been marked as sold.</p>
+          <p>
+            {DEMO_MODE
+              ? "This was a simulation. No order was saved, and the ticket remains available."
+              : "Your ticket has been marked as sold."}
+          </p>
         </div>
       )}
 
       {selectedTicket && (
         <div className="purchase-confirmation">
-          <h2>Confirm Purchase</h2>
-
+          <h2>
+            {DEMO_MODE ? "Confirm Demo Purchase" : "Confirm Purchase"}
+          </h2>
+          {DEMO_MODE && (
+            <p className="demo-notice">
+              This is a simulated purchase. No payment will be
+              collected, and the ticket will remain available.
+            </p>
+          )}
           <p>
             <strong>Event:</strong> {event.name}
           </p>
@@ -253,6 +283,8 @@ export default function EventDetails() {
             >
               {purchasing
                 ? "Processing..."
+                : DEMO_MODE
+                ? "Simulate Purchase"
                 : "Confirm Purchase"}
             </button>
 

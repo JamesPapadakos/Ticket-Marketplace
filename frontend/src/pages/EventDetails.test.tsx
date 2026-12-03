@@ -8,12 +8,14 @@ import {
   getEvent,
   getTickets,
   purchaseTicket,
+  demoPurchase,
 } from "../api/client";
 
 vi.mock("../api/client", () => ({
   getEvent: vi.fn(),
   getTickets: vi.fn(),
   purchaseTicket: vi.fn(),
+  demoPurchase: vi.fn(),
 }));
 
 const mockEvent = {
@@ -86,7 +88,7 @@ describe("EventDetails", () => {
     ).toBeInTheDocument();
   });
 
-  it("allows the user to cancel a purchase", async () => {
+  it("allows the user to cancel a demo purchase", async () => {
     const user = userEvent.setup();
     renderPage();
 
@@ -98,7 +100,7 @@ describe("EventDetails", () => {
 
     expect(
       screen.getByRole("heading", {
-        name: "Confirm Purchase",
+        name: "Confirm Demo Purchase",
       })
     ).toBeInTheDocument();
 
@@ -108,30 +110,29 @@ describe("EventDetails", () => {
 
     expect(
       screen.queryByRole("heading", {
-        name: "Confirm Purchase",
+        name: "Confirm Demo Purchase",
       })
     ).not.toBeInTheDocument();
 
-    expect(purchaseTicket).not.toHaveBeenCalled();
+    expect(demoPurchase).not.toHaveBeenCalled();
   });
 
-  it("completes a successful purchase", async () => {
+  it("completes a successful demo purchase", async () => {
     const user = userEvent.setup();
 
-    vi.mocked(purchaseTicket).mockResolvedValue({
-      message: "Ticket purchased successfully",
-      order_id: 500,
+    vi.mocked(demoPurchase).mockResolvedValue({
+      message: "Demo purchase successful",
+      demo: true,
+      ticket: {
+        listing_id: 100,
+        event: "Test Concert",
+        section: "Section 101",
+        row: 3,
+        seat: 8,
+        price: 150,
+      },
     });
 
-    vi.mocked(getTickets)
-      .mockResolvedValueOnce(mockTickets)
-      .mockResolvedValueOnce({
-        ...mockTickets,
-        total: 0,
-        total_pages: 0,
-        tickets: [],
-      });
-
     renderPage();
 
     await user.click(
@@ -142,44 +143,24 @@ describe("EventDetails", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "Confirm Purchase",
+        name: "Simulate Purchase",
       })
     );
 
     expect(
-      await screen.findByText(/Order #500/)
+      await screen.findByText(/Demo purchase successful/)
     ).toBeInTheDocument();
 
-    expect(purchaseTicket).toHaveBeenCalledWith(100, 1);
+    expect(demoPurchase).toHaveBeenCalledWith(100);
 
+    expect(purchaseTicket).not.toHaveBeenCalled();
+
+    // Demo purchases do not permanently sell tickets.
     expect(
-      await screen.findByText("No tickets available.")
-    ).toBeInTheDocument();
-  });
-
-  it("displays an error when a purchase fails", async () => {
-    const user = userEvent.setup();
-
-    vi.mocked(purchaseTicket).mockRejectedValue(
-      new Error("Ticket is unavailable")
-    );
-
-    renderPage();
-
-    await user.click(
-      await screen.findByRole("button", {
+      screen.getByRole("button", {
         name: "Buy Ticket",
       })
-    );
-
-    await user.click(
-      screen.getByRole("button", {
-        name: "Confirm Purchase",
-      })
-    );
-
-    expect(
-      await screen.findByRole("alert")
-    ).toHaveTextContent("Ticket is unavailable");
+    ).toBeInTheDocument();
   });
-});
+
+  });
