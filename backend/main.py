@@ -1,6 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from typing import Literal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi.middleware.cors import CORSMiddleware
 import psycopg
 import os
@@ -35,6 +35,9 @@ app.add_middleware(
 class PurchaseRequest(BaseModel):
     listing_id: int
     buyer_id: int
+
+class DemoPurchaseRequest(BaseModel):
+    listing_id: int = Field(gt=0)
 
 @app.get("/")
 def root():
@@ -405,3 +408,113 @@ def get_order(order_id: int):
             "purchase_price": float(row[10]),
         },
     }
+
+
+@app.post("/demo/purchase")
+def demo_purchase(request: DemoPurchaseRequest):
+    """Simulate purchasing a ticket without saving changes."""
+
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            # Prevent a slow request from holding locks too long.
+            cur.execute("SET LOCAL lock_timeout = '3s'")
+
+            # Find the listing and its seller.
+            cur.execute(
+                """
+                SELECT
+                    tl.seller_id,
+                    tl.status,
+                    tl.price,
+                    e.name,
+                    sec.name,
+                    s.row_number,
+                    s.seat_number
+                FROM ticket_listings tl
+                JOIN events e ON tl.event_id = e.id
+                JOIN seats s ON tl.seat_id = s.id
+                JOIN sections sec ON s.section_id = sec.id
+                WHERE tl.id = %s
+                """,
+                (request.listing_id,),
+            )
+
+            ticket = cur.fetchone()
+
+            if ticket is None:
+                raise HTTPException(
+                    status_code=404,
+                    detail="Ticket not found",
+                )
+
+            (
+                seller_id,
+                status,
+                price,
+                event_name,
+                section,
+                row,
+                seat,
+            ) = ticket
+
+            if status != "available":
+                raise HTTPException(
+                    status_code=409,
+                    detail="Ticket is unavailable",
+                )
+
+            # Select a synthetic buyer who is not the seller.
+            cur.execute(
+                """
+                SELECT id
+                FROM users
+                WHERE id <> %s
+                ORDER BY id
+                LIMIT 1
+                """,
+                (seller_id,),
+            )
+
+            buyer = cur.fetchone()
+
+            if buyer is None:
+                raise HTTPException(
+                    status_code=503,
+                    detail="No demo buyer available",
+                )
+
+            buyer_id = buyer[0]
+
+            try:
+                # Reuse the existing PostgreSQL function.
+                cur.execute(
+                    "SELECT purchase_ticket(%s, %s)",
+                    (request.listing_id, buyer_id),
+                )
+
+                cur.fetchone()
+
+            except psycopg.errors.RaiseException as exc:
+                raise HTTPException(
+                    status_code=409,
+                    detail="Ticket is unavailable",
+                ) from exc
+
+            # Build a confirmation before rolling back.
+            confirmation = {
+                "message": "Demo purchase successful",
+                "demo": True,
+                "ticket": {
+                    "listing_id": request.listing_id,
+                    "event": event_name,
+                    "section": section,
+                    "row": row,
+                    "seat": seat,
+                    "price": float(price),
+                },
+            }
+
+            # Undo the order, order item, and ticket update.
+            conn.rollback()
+
+            return confirmation
