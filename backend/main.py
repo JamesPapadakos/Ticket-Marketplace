@@ -7,18 +7,25 @@ import os
 
 from backend.database import get_connection
 
+frontend_url = os.getenv("FRONTEND_URL")
+
 app = FastAPI(
     title="Ticket Marketplace API",
     description="A PostgreSQL-backed event ticket marketplace.",
     version="1.0.0",
 )
 
+allowed_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
+
+if frontend_url:
+    allowed_origins.append(frontend_url.rstrip("/"))
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
