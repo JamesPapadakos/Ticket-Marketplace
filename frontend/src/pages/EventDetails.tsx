@@ -10,6 +10,9 @@ import "../App.css";
 
 const DEMO_BUYER_ID = 1;
 
+const PURCHASES_ENABLED =
+  import.meta.env.VITE_ENABLE_PURCHASES !== "false";
+
 export default function EventDetails() {
   const { eventId } = useParams();
 
@@ -338,16 +341,18 @@ export default function EventDetails() {
               <strong>
                 ${ticket.price.toFixed(2)}
               </strong>
-              <button
-                className="buy-button"
-                onClick={() => {
-                  setSelectedTicket(ticket);
-                  setPurchaseError("");
-                  setPurchaseSuccess("");
-                }}
-              >
-                Buy Ticket
-              </button>
+              {PURCHASES_ENABLED && (
+                <button
+                  className="buy-button"
+                  onClick={() => {
+                    setSelectedTicket(ticket);
+                    setPurchaseError("");
+                    setPurchaseSuccess("");
+                  }}
+                >
+                  Buy Ticket
+                </button>
+              )}
             </div>
           ))}
         </div>
