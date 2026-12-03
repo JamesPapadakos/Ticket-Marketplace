@@ -301,6 +301,12 @@ def get_event_tickets(
 @app.post("/purchase", status_code=201)
 def purchase_ticket(request: PurchaseRequest):
     """Purchase an available ticket."""
+    if os.getenv("ENABLE_DEMO_PURCHASES") != "true":
+        raise HTTPException(
+            status_code=403,
+            detail="Purchasing is disabled in this demo",
+        )
+
     try:
         with get_connection() as conn:
             with conn.cursor() as cur:
@@ -320,12 +326,6 @@ def purchase_ticket(request: PurchaseRequest):
 
     except psycopg.errors.RaiseException as exc:
         error_message = str(exc).split("\n")[0]
-
-        if os.getenv("ENABLE_DEMO_PURCHASES") != "true":
-            raise HTTPException(
-                status_code=403,
-                detail="Purchasing is disabled in this demo",
-            )
 
         if "Ticket is unavailable" in error_message:
             raise HTTPException(
