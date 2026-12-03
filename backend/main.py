@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 import psycopg
+import os
 
 from backend.database import get_connection
 
@@ -310,6 +311,12 @@ def purchase_ticket(request: PurchaseRequest):
     except psycopg.errors.RaiseException as exc:
         error_message = str(exc).split("\n")[0]
 
+        if os.getenv("ENABLE_DEMO_PURCHASES") != "true":
+            raise HTTPException(
+                status_code=403,
+                detail="Purchasing is disabled in this demo",
+            )
+
         if "Ticket is unavailable" in error_message:
             raise HTTPException(
                 status_code=409,
@@ -364,6 +371,11 @@ def get_order(order_id: int):
             )
 
             row = cur.fetchone()
+    if os.getenv("ENABLE_DEMO_PURCHASES") != "true":
+        raise HTTPException(
+            status_code=403,
+            detail="Purchasing is disabled in this demo",
+        )
 
     if row is None:
         raise HTTPException(
