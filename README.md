@@ -1,16 +1,30 @@
 # Event Ticket Marketplace
 
-A full-stack, PostgreSQL-focused ticket marketplace built with **FastAPI**, **React**, and **TypeScript**. Browse upcoming events, explore available tickets, filter by price, and simulate purchases using transaction-safe database logic.
+A deployed, PostgreSQL-focused ticket marketplace built with **FastAPI**, **React**, and **TypeScript**. Visitors can browse upcoming events, filter available tickets, and try a **simulated checkout** powered by PostgreSQL transactions.
 
-> **Portfolio/demo project:** All marketplace data is synthetic. No real tickets are issued or payments processed. The purchasing feature is intended for local testing; public deployments should remain read-only until authentication and authorization are implemented.
+**[Live Demo](https://ticket-marketplace.onrender.com)**
+
+> **Portfolio/demo project:** All marketplace data is synthetic. The live checkout is a simulation: **no real payments, tickets, or persistent orders** are created. The real purchase endpoint is restricted to local development until authentication and authorization are implemented.
+
+## Screenshots
+
+### Event Browsing
+![Event Browsing](screenshots/homepage.png)
+
+### Event Details and Ticket Listings
+![Event Details](screenshots/event-details.png)
+
+### Demo Ticket Purchase
+![Demo Purchase](screenshots/demo-purchase.png)
 
 ## Tech Stack
 
 | Layer | Technologies |
 | --- | --- |
-| Database | PostgreSQL, PL/pgSQL |
+| Database | PostgreSQL, PL/pgSQL, Neon |
 | Backend | Python, FastAPI, psycopg, Pydantic |
 | Frontend | React, TypeScript, Vite, React Router |
+| Hosting | Render (FastAPI web service and React static site), Neon (PostgreSQL) |
 | Data generation | Python, Faker |
 | Testing | pytest, Vitest, React Testing Library |
 
@@ -19,7 +33,8 @@ A full-stack, PostgreSQL-focused ticket marketplace built with **FastAPI**, **Re
 - **Event browsing:** View upcoming events, venue information, and paginated results.
 - **Ticket discovery:** View available seats and prices for individual events.
 - **Filtering and sorting:** Filter by minimum/maximum price and sort by price.
-- **Simulated ticket purchasing (local):** Confirm a ticket purchase, create an order, and update the listing's status.
+- **Live demo checkout:** Select a ticket and simulate a purchase. PostgreSQL validates and executes the purchase transaction, then FastAPI rolls it back so inventory and orders remain unchanged.
+- **Local purchasing flow:** Real committed transactions create an order and mark a ticket as sold in the development environment.
 - **Transaction safety:** A PL/pgSQL `purchase_ticket()` function uses `SELECT ... FOR UPDATE` to prevent concurrent purchases of the same listing.
 - **Validation:** Reject purchases of unavailable tickets and attempts to buy one's own listing.
 - **Database performance:** Composite and partial indexes support event and ticket searches.
@@ -27,7 +42,7 @@ A full-stack, PostgreSQL-focused ticket marketplace built with **FastAPI**, **Re
 
 ### Database Schema
 
-The eight tables are:
+The eight core tables are:
 
 | Table | Purpose |
 | --- | --- |
@@ -40,18 +55,28 @@ The eight tables are:
 | `orders` | Customer purchases |
 | `order_items` | Purchased listings and their prices |
 
-The database uses primary keys, foreign keys, uniqueness constraints, and `CHECK` constraints to maintain integrity. A partial unique index prevents duplicate available listings for the same event and seat.
+The database uses primary keys, foreign keys, uniqueness constraints, and `CHECK` constraints to maintain integrity. A partial unique index prevents duplicate **available** listings for the same event and seat.
 
-### Purchase Flow
+### Purchasing and Demo Mode
+
+**Real purchasing (local development):**
 
 1. A buyer selects an available listing.
 2. FastAPI calls PostgreSQL's `purchase_ticket(listing_id, buyer_id)` function.
-3. PostgreSQL locks the listing with `SELECT ... FOR UPDATE`.
-4. The function checks availability and rejects self-purchases.
-5. An order and order item are created; the listing is marked `sold`.
-6. The transaction commits on success or rolls back on failure.
+3. PostgreSQL locks the listing with `SELECT ... FOR UPDATE` and checks availability and seller identity.
+4. The function creates an order and order item and marks the listing `sold`.
+5. The surrounding transaction commits on success or rolls back on failure.
 
-Two competing purchases cannot both succeed for the same listing. Concurrency behavior is covered by an automated test using separate database connections.
+**Public demo purchasing (`POST /demo/purchase`):**
+
+1. A visitor selects a ticket and clicks **Simulate Purchase**.
+2. The backend chooses a fictional buyer different from the seller and calls the same PL/pgSQL purchase function.
+3. The transaction is explicitly **rolled back** before returning a demo confirmation.
+4. The ticket stays available, and no order is persisted.
+
+The public site clearly identifies the checkout as simulated; it does not issue tickets or charge users. Separate database connections in the automated concurrency test verify that competing real purchases cannot both succeed for the same listing.
+
+**Security note:** The original real-purchase and order-lookup endpoints are disabled in the hosted environment. The public simulation endpoint still executes database work and should be protected by rate limiting before wide promotion.
 
 ## Query Optimization
 
@@ -72,7 +97,8 @@ This corresponds to approximately **33× faster execution** (about **97% less ti
 | `GET` | `/events` | Paginated upcoming events |
 | `GET` | `/events/{event_id}` | Event and venue details |
 | `GET` | `/events/{event_id}/tickets` | Available tickets with filtering, sorting, and pagination |
-| `POST` | `/purchase` | Simulated ticket purchase (local only) |
+| `POST` | `/purchase` | Committed ticket purchase (local development only; disabled publicly) |
+| `POST` | `/demo/purchase` | Public simulated checkout; database transaction rolled back |
 | `GET` | `/orders/{order_id}` | Order details (local only) |
 
 Interactive API documentation is available at `http://127.0.0.1:8000/docs` when the backend is running.
@@ -188,7 +214,7 @@ npm run dev
 
 Frontend: `http://localhost:5173`
 
-For a deployed frontend, configure `VITE_API_URL` with the public FastAPI origin before building.
+For a deployed frontend, configure `VITE_API_URL` with the public FastAPI origin before building. To test the same simulation flow locally, set `VITE_ENABLE_DEMO_PURCHASES=true` and `VITE_ENABLE_PURCHASES=false` in `frontend/.env.local` and restart Vite.
 
 ## Testing
 
@@ -210,23 +236,28 @@ npm run build
 
 Tests cover API validation, purchase restrictions, transaction behavior, concurrency protection, and key React purchase interactions.
 
-## Deployment Notes
+## Live Deployment
 
-The project is designed to deploy with a hosted PostgreSQL instance, a FastAPI web service, and a Vite static site (for example, on Render).
+- **Frontend:** [ticket-marketplace.onrender.com](https://ticket-marketplace.onrender.com) — React/Vite static site hosted on Render.
+- **Backend:** FastAPI web service hosted on Render.
+- **Database:** Managed PostgreSQL hosted on Neon.
 
-**Do not expose the demo purchase or order endpoints publicly without authentication and authorization.** A public portfolio deployment should keep these operations disabled server-side and hide purchase controls in the frontend. The frontend alone is not a security boundary.
+The public frontend provides **simulated purchases only**. The original committed-purchase and order-lookup endpoints remain blocked in production until user authentication and authorization exist. Frontend visibility flags are presentation controls, **not security boundaries**.
+
+The `/demo/purchase` endpoint remains publicly reachable for the interactive demonstration; it rolls back every successful transaction. Rate limiting, monitoring, and additional abuse protection are recommended before wider public use.
 
 Suggested environment variables for hosting:
 
 | Service | Variable | Purpose |
 | --- | --- | --- |
 | Backend | `DATABASE_URL` | Hosted PostgreSQL connection string |
-| Backend | `ENABLE_DEMO_PURCHASES=false` | Disable unauthenticated demo purchases |
+| Backend | `ENABLE_DEMO_PURCHASES=false` | Disable the original committed-purchase and order-lookup endpoints |
 | Backend | `FRONTEND_URL` | Allowed frontend origin for CORS |
 | Frontend | `VITE_API_URL` | Hosted FastAPI origin |
-| Frontend | `VITE_ENABLE_PURCHASES=false` | Hide demo purchase UI |
+| Frontend | `VITE_ENABLE_PURCHASES=false` | Disable the real-purchase UI |
+| Frontend | `VITE_ENABLE_DEMO_PURCHASES=true` | Enable the public simulated checkout UI |
 
-These deployment flags require the corresponding guards/configuration in the application code; simply setting environment variables does not secure an endpoint unless the backend checks them.
+These deployment flags require the corresponding guards/configuration in the application code; environment variables alone do not secure an endpoint unless the backend checks them. Vite environment variables are embedded at build time, so redeploy the static site after changing them.
 
 ## Future Improvements
 
@@ -236,6 +267,7 @@ These deployment flags require the corresponding guards/configuration in the app
 - Multi-ticket checkout and purchase history
 - Cursor-based pagination and additional performance benchmarks
 - Automated deployment and integration tests
+- Rate limiting and observability for the public demo endpoint
 
 ## Disclaimer
 
